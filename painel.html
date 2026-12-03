@@ -28,6 +28,15 @@
   .vazio { text-align: center; color: #557A63; font-size: 12.5px; padding: 20px; }
 
   /* --- secoes recolhiveis --- */
+  .cod-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .cod-form select, .cod-form input { background: #0B1A11; border: 1px solid #1E3B27; color: #E6F4EA; border-radius: 8px; padding: 9px 10px; font-size: 13px; }
+  .cod-form input { flex: 1; min-width: 160px; }
+  .cod-form button, .cod-copiar { background: #16994A; color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .cod-novo { margin-top: 12px; padding: 12px 14px; border: 1px dashed #2E6B44; border-radius: 10px; background: #0B1A11; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .cod-novo .codigo { font: 800 18px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .06em; color: #6FE39A; }
+  .cod-linha { display: flex; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid #1E3B27; font-size: 12.5px; }
+  .cod-linha .c { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+  .cod-linha .m { color: #7FA98A; font-size: 11.5px; }
   .secao { margin-top: 12px; border: 1px solid #1E3B27; border-radius: 12px; overflow: hidden; background: #0F2116; }
   .secao-cab {
     display: flex; justify-content: space-between; align-items: center;
@@ -104,6 +113,19 @@
     <div class="secao" id="secAcessos" data-sec="acessos">
       <div class="secao-cab"><span class="secao-titulo">🕐 Acessos recentes</span><span class="secao-info"><span class="secao-contagem" id="contagemAcessos"></span><span class="secao-seta">▾</span></span></div>
       <div class="secao-corpo" id="acessos"></div>
+    </div>
+
+    <div class="secao aberta" id="secCodigos" data-sec="codigos">
+      <div class="secao-cab"><span class="secao-titulo">🔑 Códigos de liberação</span><span class="secao-info"><span class="secao-contagem" id="contagemCodigos"></span><span class="secao-seta">▾</span></span></div>
+      <div class="secao-corpo" id="codigosCorpo">
+        <div class="cod-form">
+          <select id="codPlano"><option value="mensal">Mensal (30 dias)</option><option value="anual" selected>Anual (365 dias)</option><option value="full">Full (vitalício)</option></select>
+          <input id="codObs" type="text" placeholder="Cliente / observação (opcional)" maxlength="80"/>
+          <button id="codGerar" type="button">Gerar código</button>
+        </div>
+        <div id="codNovo"></div>
+        <div id="codLista"></div>
+      </div>
     </div>
 
     <div class="secao" id="secContas" data-sec="contas">
@@ -299,6 +321,34 @@
   fApp.addEventListener("change", function () { carregarEstatisticas(); carregarAcessos(); });
   fPeriodo.addEventListener("change", function () { mostrarAcessos = PAGINA; renderAcessos(); });
   fBusca.addEventListener("input", function () { mostrarAcessos = PAGINA; mostrarContas = PAGINA; renderAcessos(); renderContas(); });
+
+
+  // ---- Códigos de liberação de licença ----
+  var codNovo = document.getElementById("codNovo"), codLista = document.getElementById("codLista");
+  var NOME_PLANO = { mensal: "Mensal", anual: "Anual", full: "Full (vitalício)" };
+  function carregarCodigos() {
+    rpc("codigos_liberacao_pwa", { p_chave: chave }).then(function (l) {
+      document.getElementById("contagemCodigos").textContent = (l || []).length;
+      codLista.innerHTML = (l || []).length ? (l || []).map(function (c) {
+        var q = new Date(c.criado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+        var uso = c.usado_em ? '<span class="tag no">usado' + (c.empresa ? " · " + esc(c.empresa) : "") + '</span>' : '<span class="tag ok">disponível</span>';
+        return '<div class="cod-linha"><span><span class="c">' + esc(c.codigo) + '</span> ' + uso + '<br><span class="m">' + esc(NOME_PLANO[c.plano] || c.plano) + (c.obs ? " · " + esc(c.obs) : "") + '</span></span><span class="m">' + q + '</span></div>';
+      }).join("") : '<div class="vazio">Nenhum código gerado ainda.</div>';
+    }).catch(function () {});
+  }
+  document.getElementById("codGerar").onclick = function () {
+    var btn = this; btn.disabled = true;
+    rpc("gerar_codigo_liberacao", { p_chave: chave, p_plano: document.getElementById("codPlano").value, p_obs: document.getElementById("codObs").value })
+      .then(function (cod) {
+        codNovo.innerHTML = '<div class="cod-novo"><span class="codigo">' + esc(cod) + '</span><button class="cod-copiar" type="button">Copiar</button></div>';
+        codNovo.querySelector("button").onclick = function () { navigator.clipboard && navigator.clipboard.writeText(cod); this.textContent = "Copiado ✔"; };
+        document.getElementById("codObs").value = "";
+        carregarCodigos();
+      })
+      .catch(function () { codNovo.innerHTML = '<div class="err">Não foi possível gerar (chave inválida?).</div>'; })
+      .then(function () { btn.disabled = false; });
+  };
+  carregarCodigos();
 
   carregarEstatisticas();
   carregarPorApp();
