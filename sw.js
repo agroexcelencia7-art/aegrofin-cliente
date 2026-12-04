@@ -1,7 +1,7 @@
 // Service Worker do Aegrofin.
 // HTML/navegação = NETWORK-FIRST (quando online, sempre pega a versão nova → some o problema
 // de "ficou preso na versão antiga"). Demais arquivos (com hash no nome) = cache-first.
-const CACHE = "aegro-cache-v3";
+const CACHE = "aegro-cache-v4";
 
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (e) => {
     // network-first: garante atualização quando há internet
     e.respondWith((async () => {
       try {
-        const res = await fetch(req);
+        const res = await fetch(req, { cache: "no-cache" }); // revalida: nao usa o HTML guardado pelo navegador (Pages guarda 10 min)
         const cache = await caches.open(CACHE);
         cache.put(req, res.clone());
         return res;
